@@ -50,9 +50,9 @@ Your **stats token** is on the listing's manage page, under the API tab. It is
 scoped to one listing, so it is the only credential this package needs.
 
 Call `autopost` before `login()`, like any other Kord event handler: `login()`
-suspends until the bot shuts down. With a missing token it logs a warning and
-returns an inert poster, so a forgotten environment variable never takes down a
-deploy. The poster lives in Kord's own coroutine scope and stops with it.
+suspends until the bot shuts down. With a missing token, or one with whitespace
+or non-ASCII characters inside, it logs a warning and returns an inert poster, so
+a bad environment variable never takes down a deploy. The poster lives in Kord's own coroutine scope and stops with it.
 
 ## Sharding
 

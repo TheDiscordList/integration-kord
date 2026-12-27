@@ -181,6 +181,20 @@ class KordWiringTest {
     }
 
     @Test
+    fun `a mangled token returns an inert poster that never sends`() = runTest {
+        val transport = FakeTransport()
+
+        kord(MutableSharedFlow()).closing { kord ->
+            for (token in listOf("tdl\u200btoken", "tdl\ntoken", "tdl token", "tdl_tok\u00e9n")) {
+                val poster = kord.autopost(token, AutopostOptions(), transport, StandardTestDispatcher(testScheduler), { testScheduler.currentTime })
+                assertEquals(PostResult(false, null, "disabled"), poster.postHeartbeat())
+                poster.stop()
+            }
+            assertEquals(0, transport.requests.size)
+        }
+    }
+
+    @Test
     fun `a missing token returns an inert poster that never sends`() = runTest {
         val transport = FakeTransport()
 

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- A stats token with an invisible character or a line break inside is refused
+  with a fixed warning. The JDK's error quoted the whole token, so it ended up in
+  the logs and in `Failed` events.
 - A manual heartbeat that lands lifts the plan suspension. After an upgrade to
   Gold the next beat could still be up to 30 minutes away, which the API reads
   as an outage.

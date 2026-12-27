@@ -139,7 +139,7 @@ public class Autoposter internal constructor(private val engine: Engine?) {
  * Wires this Kord instance to a TheDiscordList listing. Call it before [Kord.login], like any
  * other event handler.
  *
- * With a missing token it logs a warning and returns an inert [Autoposter], so a forgotten
+ * With a missing or mangled token it logs a warning and returns an inert [Autoposter], so a bad
  * environment variable never takes down a deploy.
  */
 public fun Kord.autopost(token: String?, configure: AutopostOptions.() -> Unit = {}): Autoposter {
@@ -164,6 +164,14 @@ internal fun Kord.autopost(
     val key = token?.trim()?.removePrefix("Bearer ")?.trim()
     if (key.isNullOrEmpty()) {
         warn("No stats token supplied; auto-posting is disabled.")
+        return Autoposter(null)
+    }
+    // HttpRequest rejects such a header with a message that quotes the token, which would end up in the logs.
+    if (key.any { it !in '!'..'~' }) {
+        warn(
+            "The stats token contains whitespace or characters that are not plain ASCII; auto-posting is disabled. " +
+                "Copy it again from the listing's manage page.",
+        )
         return Autoposter(null)
     }
 
