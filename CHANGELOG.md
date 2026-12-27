@@ -12,6 +12,8 @@
 - A `withTimeout` that expires inside `serverCount` or the commands fetch is
   retried like any other failure instead of ending the publisher, and a
   `serverCount` that throws is reported as `Failed`.
+- A `429` waits for its `Retry-After`. `X-RateLimit-Reset` only counts without
+  one, so a host clock that runs behind no longer stretches the wait.
 
 ## 0.2.1 - 2026-11-12
 
