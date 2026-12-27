@@ -5,15 +5,17 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -89,7 +91,7 @@ internal fun detectTopology(localShards: Collection<Int>, totalShards: Int, clus
 }
 
 /**
- * Every piece of mutable state below is touched only from [dispatcher], which runs one task at
+ * Every piece of mutable state below is touched only from `dispatcher`, which runs one task at
  * a time. Awaits still interleave, exactly like an event loop, so the in-flight flags matter.
  */
 internal class Engine(
@@ -98,7 +100,7 @@ internal class Engine(
     internal val botId: String,
     private val options: AutopostOptions,
     parent: Job?,
-    private val dispatcher: CoroutineDispatcher,
+    dispatcher: CoroutineDispatcher,
     internal val now: () -> Long,
     internal val random: Random,
 ) {
@@ -144,7 +146,13 @@ internal class Engine(
 
     private suspend fun manual(publisher: Publisher?): PostResult {
         publisher ?: return skipped("disabled")
-        return withContext(dispatcher) { guarded(publisher.type, PostResult(false, null, "error")) { publisher.post() } }
+        // In the engine's scope: a caller that gives up must not take the publisher's loop with it.
+        return try {
+            scope.async { guarded(publisher.type, PostResult(false, null, "error")) { publisher.post() } }.await()
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            skipped("stopped")
+        }
     }
 
     fun onReady(shard: Int, guildIds: Collection<ULong>) {
@@ -183,9 +191,10 @@ internal class Engine(
         options.serverCount?.let { supplier ->
             return try {
                 supplier().takeIf { it >= 0 }
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
+                // A withTimeout inside the supplier throws a CancellationException too.
+                currentCoroutineContext().ensureActive()
+                emit(TdlEvent.Failed(PublisherType.STATS, null, true, "serverCount threw: ${e.message ?: e}"))
                 null
             }
         }
@@ -241,9 +250,8 @@ internal class Engine(
 
     internal suspend fun <T> guarded(type: PublisherType, fallback: T, block: suspend () -> T): T = try {
         block()
-    } catch (e: CancellationException) {
-        throw e
     } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
         emit(TdlEvent.Failed(type, null, false, e.message ?: e.toString()))
         fallback
     }
@@ -312,6 +320,7 @@ internal abstract class Publisher(protected val engine: Engine, val type: Publis
 
     protected open fun react(outcome: Outcome): PostResult = when (outcome) {
         is Outcome.Ok -> {
+            suspendedUntil = 0L
             engine.emit(TdlEvent.Posted(type, outcome.status))
             PostResult(true, outcome.status)
         }
@@ -559,9 +568,8 @@ internal class CommandsPublisher(engine: Engine, private val options: CommandsOp
         try {
             val commands = try {
                 engine.fetchCommands()
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
                 engine.emit(TdlEvent.Failed(type, null, true, "Could not fetch the global commands from Discord: ${e.message}"))
                 retryLater()
                 return skipped("fetch-failed")

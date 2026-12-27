@@ -158,6 +158,8 @@ Nothing in this package throws at your bot. Background work is wrapped, the
 failures go to the `com.thediscordlist.kord` `System.Logger` (java.util.logging
 unless you bridge it, e.g. with `slf4j-jdk-platform-logging`).
 
+After `stop()` they send nothing and return `skipped = "stopped"`.
+
 An explicit `postX()` also re-arms a publisher that disabled itself, so you can
 retry after fixing a token or a listing id without restarting.
 

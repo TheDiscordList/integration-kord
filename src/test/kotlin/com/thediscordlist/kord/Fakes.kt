@@ -1,5 +1,6 @@
 package com.thediscordlist.kord
 
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -13,11 +14,13 @@ internal data class Sent(val path: String, val headers: Map<String, String>, val
 internal class FakeTransport : Transport {
     val requests = mutableListOf<Sent>()
     var respond: (Sent) -> HttpReply = { reply(200) }
+    var latencyMs = 0L
     var closed = false
 
     override suspend fun post(url: String, headers: Map<String, String>, body: String): HttpReply {
         val sent = Sent(url.removePrefix(BASE), headers, Json.parseToJsonElement(body).jsonObject)
         requests += sent
+        delay(latencyMs)
         return respond(sent)
     }
 

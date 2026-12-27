@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+- A manual heartbeat that lands lifts the plan suspension. After an upgrade to
+  Gold the next beat could still be up to 30 minutes away, which the API reads
+  as an outage.
+- Cancelling the coroutine that waits on a `post` function, for example with
+  `withTimeout`, no longer ends that publisher.
+- A `post` function called after `stop()` returns `skipped = "stopped"` without
+  sending anything.
+- A `withTimeout` that expires inside `serverCount` or the commands fetch is
+  retried like any other failure instead of ending the publisher, and a
+  `serverCount` that throws is reported as `Failed`.
+
 ## 0.2.1 - 2026-11-12
 
 - A shard leaves `guilds` out of its heartbeat until it is ready, so a restart's
