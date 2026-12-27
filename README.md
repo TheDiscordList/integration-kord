@@ -209,6 +209,8 @@ can never verify, because the signature covers bytes, not meaning.
 | `server.joined` | `WebhookData.ServerJoined` (server listings only) |
 | `bot.added` | `WebhookData.BotAdded` |
 | `bot.stats_reported` | `WebhookData.BotStatsReported` |
+| `post.published` | `WebhookData.PostPublished` |
+| `bot.incident_opened`, `bot.incident_updated`, `bot.incident_resolved` | `WebhookData.BotIncident` |
 | `webhook.ping` | `WebhookData.Ping` |
 | anything newer | `WebhookData.Unknown` with the raw JSON |
 

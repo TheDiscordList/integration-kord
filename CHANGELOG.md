@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `WebhookData.PostPublished` for `post.published`, and `WebhookData.BotIncident`
+  for `bot.incident_opened`, `bot.incident_updated` and `bot.incident_resolved`.
+  They arrived as `WebhookData.Unknown` before.
 - A stats token with an invisible character or a line break inside is refused
   with a fixed warning. The JDK's error quoted the whole token, so it ended up in
   the logs and in `Failed` events.

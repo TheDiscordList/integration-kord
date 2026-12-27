@@ -155,4 +155,47 @@ class WebhooksTest {
             verify(bumpReady, "t=$t,v1=${sign(bumpReady)}").payload,
         )
     }
+
+    @Test
+    fun `types the data of post and incident events`() {
+        fun payload(event: String, data: String): WebhookData {
+            val body = """{"id":"d5","event":"$event","created_at":"2026-08-14T16:34:56+00:00",""" +
+                """"listing":{"id":"1","type":"bot","name":"Bot","url":"https://thediscordlist.com/bots/1"},"data":$data}"""
+            return verify(body, "t=$t,v1=${sign(body)}").payload
+        }
+
+        val post = """{"title":"v2 is out","excerpt":"What is new","emoji":"\ud83d\ude80","tag":"updates",""" +
+            """"url":"https://thediscordlist.com/bots/1/posts/v2","published_at":"2026-08-14T12:34:56+00:00","user":null}"""
+        assertEquals(
+            WebhookData.PostPublished(
+                title = "v2 is out",
+                excerpt = "What is new",
+                emoji = "\uD83D\uDE80",
+                tag = "updates",
+                url = "https://thediscordlist.com/bots/1/posts/v2",
+                publishedAt = "2026-08-14T12:34:56+00:00",
+            ),
+            payload("post.published", post),
+        )
+
+        val incident = """{"incident_id":7,"title":"Cluster 1 is down","message":"","state":"resolved","severity":"down",""" +
+            """"cluster_id":1,"automatic":true,"started_at":"2026-08-14T12:34:56+00:00",""" +
+            """"resolved_at":"2026-08-14T12:44:56+00:00","status_url":null}"""
+        for (event in listOf("bot.incident_opened", "bot.incident_updated", "bot.incident_resolved")) {
+            assertEquals(
+                WebhookData.BotIncident(
+                    incidentId = 7,
+                    title = "Cluster 1 is down",
+                    message = "",
+                    state = "resolved",
+                    severity = "down",
+                    clusterId = 1,
+                    automatic = true,
+                    startedAt = "2026-08-14T12:34:56+00:00",
+                    resolvedAt = "2026-08-14T12:44:56+00:00",
+                ),
+                payload(event, incident),
+            )
+        }
+    }
 }
