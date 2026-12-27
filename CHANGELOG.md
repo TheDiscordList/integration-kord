@@ -14,6 +14,8 @@
   `serverCount` that throws is reported as `Failed`.
 - A `429` waits for its `Retry-After`. `X-RateLimit-Reset` only counts without
   one, so a host clock that runs behind no longer stretches the wait.
+- A `cluster` whose id is not between 0 and `count - 1` leaves heartbeats off
+  with `cluster-count-unknown` instead of sending beats the API rejects.
 
 ## 0.2.1 - 2026-11-12
 

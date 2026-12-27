@@ -491,6 +491,17 @@ class EngineTest {
     }
 
     @Test
+    fun `does not heartbeat for a cluster id outside the count`() = runTest {
+        for (invalid in listOf(Cluster(4, 4), Cluster(-1, 4), Cluster(0, 0))) {
+            val h = harness { cluster = invalid }.started()
+            runCurrent()
+
+            assertEquals(0, h.transport.requests.size)
+            assertEquals(skipped("cluster-count-unknown"), h.engine.postHeartbeat())
+        }
+    }
+
+    @Test
     fun `takes the server count from serverCount when shards are split across processes`() = runTest {
         val h = harness(FakeView(localShards = listOf(0, 1), totalShards = 4)) { serverCount = { 1234 } }.started()
         h.engine.onReady(0, listOf(1UL))

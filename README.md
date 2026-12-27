@@ -91,8 +91,9 @@ exists to catch.
 > API hard-deletes every cluster row whose id is `>= cluster_count` in the
 > request, so one process guessing `1` would erase all of its siblings and
 > their monitoring history. A process running a partial shard range without
-> `cluster` emits `Disabled(HEARTBEAT, reason = "cluster-count-unknown")` and
-> logs the fix. Losing a status page beats losing data.
+> `cluster`, or with a `cluster` whose id is not between 0 and `count - 1`, emits
+> `Disabled(HEARTBEAT, reason = "cluster-count-unknown")` and logs the fix.
+> Losing a status page beats losing data.
 
 ## Options
 

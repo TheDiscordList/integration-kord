@@ -83,7 +83,8 @@ internal data class Topology(
 internal fun detectTopology(localShards: Collection<Int>, totalShards: Int, cluster: Cluster?): Topology {
     val countsLocally = (0 until totalShards).all { it in localShards }
     return when {
-        cluster != null -> Topology(cluster.id, cluster.count, cluster.id == 0, totalShards, countsLocally)
+        // The API rejects an id outside the count on every beat.
+        cluster != null -> Topology(cluster.id, cluster.count.takeIf { cluster.id in 0 until it }, cluster.id == 0, totalShards, countsLocally)
         countsLocally -> Topology(0, 1, true, totalShards, true)
         // A partial shard range with no override: Kord has no registry of sibling processes.
         else -> Topology(0, null, 0 in localShards, totalShards, false)
@@ -466,9 +467,9 @@ internal class HeartbeatPublisher(engine: Engine, options: HeartbeatOptions) : P
         if (engine.topology.clusterCount == null) {
             engine.warnOnce(
                 "cluster-count",
-                "This process runs shards ${engine.localShardSummary()}, so the cluster count is unknown. " +
+                "This process runs shards ${engine.localShardSummary()} without a valid cluster, so the cluster count is unknown. " +
                     "Heartbeats are disabled, because a wrong cluster_count deletes sibling clusters " +
-                    "server-side. Pass cluster = Cluster(id, count) to enable them.",
+                    "server-side. Pass cluster = Cluster(id, count), with an id from 0 to count - 1, to enable them.",
             )
             disable(null, "cluster-count-unknown")
             return
