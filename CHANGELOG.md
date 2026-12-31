@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## 0.2.2 - 2026-12-31
 
 - `WebhookData.PostPublished` for `post.published`, and `WebhookData.BotIncident`
   for `bot.incident_opened`, `bot.incident_updated` and `bot.incident_resolved`.
