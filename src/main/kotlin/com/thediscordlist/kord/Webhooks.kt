@@ -92,6 +92,39 @@ public sealed interface WebhookData {
         @SerialName("reported_at") public val reportedAt: String,
     ) : WebhookData
 
+    /** A news post on the listing went live. */
+    @Serializable
+    public data class PostPublished(
+        public val title: String,
+        public val excerpt: String,
+        public val emoji: String,
+        /** `"announcement"`, `"events"`, `"updates"`, `"community"` or `"giveaway"`. */
+        public val tag: String,
+        public val url: String,
+        @SerialName("published_at") public val publishedAt: String,
+        public val user: WebhookUser? = null,
+    ) : WebhookData
+
+    /** An incident on the bot's status page; [WebhookEvent.event] says whether it opened, changed or closed. */
+    @Serializable
+    public data class BotIncident(
+        @SerialName("incident_id") public val incidentId: Int,
+        public val title: String,
+        public val message: String,
+        /** `"investigating"`, `"identified"`, `"monitoring"` or `"resolved"`. */
+        public val state: String,
+        /** `"down"`, `"degraded"` or `"none"`. */
+        public val severity: String,
+        /** Null when the incident covers the whole bot. */
+        @SerialName("cluster_id") public val clusterId: Int? = null,
+        /** True when missed heartbeats opened it, false when the owner did. */
+        public val automatic: Boolean,
+        @SerialName("started_at") public val startedAt: String,
+        @SerialName("resolved_at") public val resolvedAt: String? = null,
+        /** Null while the public status page is off. */
+        @SerialName("status_url") public val statusUrl: String? = null,
+    ) : WebhookData
+
     @Serializable
     public data class Ping(public val message: String) : WebhookData
 
@@ -118,6 +151,8 @@ public data class WebhookEvent(
             "server.joined" -> decode(WebhookData.ServerJoined.serializer())
             "bot.added" -> decode(WebhookData.BotAdded.serializer())
             "bot.stats_reported" -> decode(WebhookData.BotStatsReported.serializer())
+            "post.published" -> decode(WebhookData.PostPublished.serializer())
+            "bot.incident_opened", "bot.incident_updated", "bot.incident_resolved" -> decode(WebhookData.BotIncident.serializer())
             "webhook.ping" -> decode(WebhookData.Ping.serializer())
             else -> WebhookData.Unknown(data)
         }

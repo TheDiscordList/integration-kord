@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased]
+
+- `WebhookData.PostPublished` for `post.published`, and `WebhookData.BotIncident`
+  for `bot.incident_opened`, `bot.incident_updated` and `bot.incident_resolved`.
+  They arrived as `WebhookData.Unknown` before.
+- A stats token with an invisible character or a line break inside is refused
+  with a fixed warning. The JDK's error quoted the whole token, so it ended up in
+  the logs and in `Failed` events.
+- A manual heartbeat that lands lifts the plan suspension. After an upgrade to
+  Gold the next beat could still be up to 30 minutes away, which the API reads
+  as an outage.
+- Cancelling the coroutine that waits on a `post` function, for example with
+  `withTimeout`, no longer ends that publisher.
+- A `post` function called after `stop()` returns `skipped = "stopped"` without
+  sending anything.
+- A `withTimeout` that expires inside `serverCount` or the commands fetch is
+  retried like any other failure instead of ending the publisher, and a
+  `serverCount` that throws is reported as `Failed`.
+- A `429` waits for its `Retry-After`. `X-RateLimit-Reset` only counts without
+  one, so a host clock that runs behind no longer stretches the wait.
+- A `cluster` whose id is not between 0 and `count - 1` leaves heartbeats off
+  with `cluster-count-unknown` instead of sending beats the API rejects.
+
 ## 0.2.1 - 2026-11-12
 
 - A shard leaves `guilds` out of its heartbeat until it is ready, so a restart's

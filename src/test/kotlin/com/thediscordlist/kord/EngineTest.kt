@@ -1,6 +1,7 @@
 package com.thediscordlist.kord
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -10,7 +11,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -268,6 +272,21 @@ class EngineTest {
     }
 
     @Test
+    fun `a manual beat that lands lifts the plan suspension`() = runTest {
+        val h = harness()
+        h.transport.respond = { reply(403) }
+        h.started()
+        runCurrent()
+
+        h.transport.respond = { reply(200) }
+        advanceTimeBy(60_000)
+        assertEquals(PostResult(true, 200), h.engine.postHeartbeat())
+
+        advanceTimeBy(35_001)
+        assertEquals(3, h.transport.to("heartbeat").size)
+    }
+
+    @Test
     fun `a 404 disables only the publisher that received it`() = runTest {
         val h = harness()
         h.transport.respond = { if (it.path.endsWith("/stats")) reply(404) else reply(200) }
@@ -437,6 +456,15 @@ class EngineTest {
     }
 
     @Test
+    fun `a timeout inside the commands fetch is retried like any other failure`() = runTest {
+        val h = harness(FakeView(commands = commandList, commandsFailure = CancellationException("Timed out")))
+        h.engine.onReady(0, listOf(1UL))
+        advanceTimeBy(10_001 + COMMANDS_RETRY_MS)
+
+        assertEquals(1, h.transport.to("commands").size)
+    }
+
+    @Test
     fun `never retries commands the API rejected`() = runTest {
         val h = harness(FakeView(commands = commandList))
         h.transport.respond = { if (it.path.endsWith("/commands")) reply(422) else reply(200) }
@@ -463,6 +491,17 @@ class EngineTest {
     }
 
     @Test
+    fun `does not heartbeat for a cluster id outside the count`() = runTest {
+        for (invalid in listOf(Cluster(4, 4), Cluster(-1, 4), Cluster(0, 0))) {
+            val h = harness { cluster = invalid }.started()
+            runCurrent()
+
+            assertEquals(0, h.transport.requests.size)
+            assertEquals(skipped("cluster-count-unknown"), h.engine.postHeartbeat())
+        }
+    }
+
+    @Test
     fun `takes the server count from serverCount when shards are split across processes`() = runTest {
         val h = harness(FakeView(localShards = listOf(0, 1), totalShards = 4)) { serverCount = { 1234 } }.started()
         h.engine.onReady(0, listOf(1UL))
@@ -471,6 +510,22 @@ class EngineTest {
 
         assertEquals(json("""{"server_count":1234,"shard_count":4}"""), h.transport.to("stats").single().body)
         assertEquals(0, h.transport.to("heartbeat").size)
+    }
+
+    @Test
+    fun `a timeout inside serverCount is reported and measured again`() = runTest {
+        var calls = 0
+        val h = harness {
+            serverCount = {
+                if (++calls == 1) withTimeout(10.milliseconds) { awaitCancellation() } else 1_234
+            }
+        }
+        h.engine.onReady(0, listOf(1UL))
+        advanceTimeBy(5_100)
+        assertEquals(PublisherType.STATS, h.events.filterIsInstance<TdlEvent.Failed>().single().type)
+
+        advanceTimeBy(60_000)
+        assertEquals(json("""{"server_count":1234,"shard_count":1}"""), h.transport.to("stats").single().body)
     }
 
     @Test
@@ -500,6 +555,38 @@ class EngineTest {
         advanceTimeBy(10 * 60_000)
 
         assertEquals(1, h.transport.requests.size)
+    }
+
+    @Test
+    fun `a manual post after stop is answered without sending`() = runTest {
+        val h = harness().started()
+        runCurrent()
+        h.engine.stop()
+
+        assertEquals(skipped("stopped"), h.engine.postHeartbeat())
+        assertEquals(1, h.transport.requests.size)
+    }
+
+    @Test
+    fun `a caller that gives up does not end the heartbeat`() = runTest {
+        val h = harness().started()
+        advanceTimeBy(29_000)
+
+        h.transport.latencyMs = 9_000
+        assertEquals(null, withTimeoutOrNull(8_000) { h.engine.postHeartbeat() })
+        h.transport.latencyMs = 0
+        val beats = h.transport.to("heartbeat").size
+
+        advanceTimeBy(60_000)
+        assertTrue(h.transport.to("heartbeat").size > beats)
+    }
+
+    @Test
+    fun `a cancellation from below is reported, not passed on`() = runTest {
+        val h = harness()
+
+        assertEquals("fallback", h.engine.guarded(PublisherType.STATS, "fallback") { throw CancellationException("Timed out") })
+        assertEquals(listOf<TdlEvent>(TdlEvent.Failed(PublisherType.STATS, null, false, "Timed out")), h.events)
     }
 
     @Test

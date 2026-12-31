@@ -50,9 +50,9 @@ Your **stats token** is on the listing's manage page, under the API tab. It is
 scoped to one listing, so it is the only credential this package needs.
 
 Call `autopost` before `login()`, like any other Kord event handler: `login()`
-suspends until the bot shuts down. With a missing token it logs a warning and
-returns an inert poster, so a forgotten environment variable never takes down a
-deploy. The poster lives in Kord's own coroutine scope and stops with it.
+suspends until the bot shuts down. With a missing token, or one with whitespace
+or non-ASCII characters inside, it logs a warning and returns an inert poster, so
+a bad environment variable never takes down a deploy. The poster lives in Kord's own coroutine scope and stops with it.
 
 ## Sharding
 
@@ -91,8 +91,9 @@ exists to catch.
 > API hard-deletes every cluster row whose id is `>= cluster_count` in the
 > request, so one process guessing `1` would erase all of its siblings and
 > their monitoring history. A process running a partial shard range without
-> `cluster` emits `Disabled(HEARTBEAT, reason = "cluster-count-unknown")` and
-> logs the fix. Losing a status page beats losing data.
+> `cluster`, or with a `cluster` whose id is not between 0 and `count - 1`, emits
+> `Disabled(HEARTBEAT, reason = "cluster-count-unknown")` and logs the fix.
+> Losing a status page beats losing data.
 
 ## Options
 
@@ -158,6 +159,8 @@ Nothing in this package throws at your bot. Background work is wrapped, the
 failures go to the `com.thediscordlist.kord` `System.Logger` (java.util.logging
 unless you bridge it, e.g. with `slf4j-jdk-platform-logging`).
 
+After `stop()` they send nothing and return `skipped = "stopped"`.
+
 An explicit `postX()` also re-arms a publisher that disabled itself, so you can
 retry after fixing a token or a listing id without restarting.
 
@@ -206,6 +209,8 @@ can never verify, because the signature covers bytes, not meaning.
 | `server.joined` | `WebhookData.ServerJoined` (server listings only) |
 | `bot.added` | `WebhookData.BotAdded` |
 | `bot.stats_reported` | `WebhookData.BotStatsReported` |
+| `post.published` | `WebhookData.PostPublished` |
+| `bot.incident_opened`, `bot.incident_updated`, `bot.incident_resolved` | `WebhookData.BotIncident` |
 | `webhook.ping` | `WebhookData.Ping` |
 | anything newer | `WebhookData.Unknown` with the raw JSON |
 

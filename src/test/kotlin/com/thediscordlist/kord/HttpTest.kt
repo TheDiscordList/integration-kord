@@ -102,10 +102,10 @@ class HttpTest {
     }
 
     @Test
-    fun `honours Retry-After and X-RateLimit-Reset, and lets heartbeats through`(): Unit = runBlocking {
+    fun `honours X-RateLimit-Reset without a Retry-After, and lets heartbeats through`(): Unit = runBlocking {
         val api = client()
         val resetAt = System.currentTimeMillis() / 1000 + 120
-        respond = { it.send(429, "", mapOf("Retry-After" to "5", "X-RateLimit-Reset" to "$resetAt")) }
+        respond = { it.send(429, "", mapOf("X-RateLimit-Reset" to "$resetAt")) }
         assertIs<Outcome.Throttled>(api.post("/bots/1/stats", stats, heartbeat = false))
 
         respond = { it.send(200, "{}") }
@@ -119,6 +119,14 @@ class HttpTest {
         clock += 23_000
         assertIs<Outcome.Ok>(api.post("/bots/1/commands", stats, heartbeat = false))
         assertEquals(3, received.size)
+    }
+
+    @Test
+    fun `a host clock that runs behind cannot stretch the Retry-After`(): Unit = runBlocking {
+        val resetAt = System.currentTimeMillis() / 1000 + 1_800
+        respond = { it.send(429, "", mapOf("Retry-After" to "60", "X-RateLimit-Reset" to "$resetAt")) }
+
+        assertTrue(assertIs<Outcome.Throttled>(client().post("/bots/1/stats", stats, heartbeat = false)).waitMs in 60_000..62_000)
     }
 
     @Test

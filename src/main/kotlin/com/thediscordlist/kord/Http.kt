@@ -115,11 +115,12 @@ internal class ApiClient(
 
     private fun throttle(reply: HttpReply, heartbeat: Boolean): Outcome.Throttled {
         val retryAfterMs = reply.header("Retry-After")?.toDoubleOrNull()?.takeIf { it > 0 }
-            ?.let { (it * 1000).roundToLong() } ?: DEFAULT_RETRY_AFTER_MS
-        // The reset is a wall-clock epoch, so only the time left until it carries over to the monotonic clock.
+            ?.let { (it * 1000).roundToLong() }
+        // The reset is a wall-clock epoch: only the time left until it carries over to the monotonic clock, and a
+        // host clock that runs behind stretches it, so Retry-After wins when both are there.
         val untilResetMs = reply.header("X-RateLimit-Reset")?.toLongOrNull()?.takeIf { it > 0 }
             ?.let { it * 1000 - System.currentTimeMillis() } ?: 0L
-        val waitMs = min(max(retryAfterMs, untilResetMs), MAX_RETRY_AFTER_MS) + random.nextLong(0, RATE_LIMIT_JITTER_MS + 1)
+        val waitMs = min(retryAfterMs ?: max(DEFAULT_RETRY_AFTER_MS, untilResetMs), MAX_RETRY_AFTER_MS) + random.nextLong(0, RATE_LIMIT_JITTER_MS + 1)
         // The server limits heartbeats apart from stats and commands, so one says nothing about the other.
         if (!heartbeat) suspendedUntil = now() + waitMs
         return Outcome.Throttled(waitMs)
