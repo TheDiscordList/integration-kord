@@ -10,7 +10,7 @@ No dependencies beyond Kord itself: HTTP is `java.net.http`, signatures are
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("com.thediscordlist:integration-kord:0.2.1")
+    implementation("com.thediscordlist:integration-kord:0.2.2")
 }
 ```
 
@@ -18,7 +18,7 @@ dependencies {
 <dependency>
   <groupId>com.thediscordlist</groupId>
   <artifactId>integration-kord</artifactId>
-  <version>0.2.1</version>
+  <version>0.2.2</version>
 </dependency>
 ```
 
@@ -296,7 +296,7 @@ One-time setup:
 Each release:
 
 1. Set `version` in `gradle.properties` and move the `CHANGELOG.md` entry under it.
-2. Commit, then tag and push: `git tag v0.2.1 && git push origin v0.2.1`.
+2. Commit, then tag and push: `git tag v0.2.2 && git push origin v0.2.2`.
 3. `release.yml` checks that the tag is on `main` and matches `version`, builds, signs and runs
    `publishAndReleaseToMavenCentral`. The artifact is searchable on Maven
    Central within about 30 minutes.
